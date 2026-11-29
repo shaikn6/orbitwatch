@@ -1,0 +1,9 @@
+data/
+bin/
+runs/
+.venv/
+__pycache__/
+*.pyc
+.terraform/
+*.tfstate*
+web/data/
