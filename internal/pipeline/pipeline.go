@@ -11,6 +11,7 @@ package pipeline
 
 import (
 	"context"
+	"fmt"
 	"sync/atomic"
 	"time"
 )
@@ -102,8 +103,12 @@ func (p *Publisher) Close(ctx context.Context) error {
 
 // Loop runs cycle now and then every interval until ctx is cancelled. A
 // failed cycle is passed to report and does not stop the loop. A cycle that
-// overruns the interval delays the next one; cycles never overlap.
-func Loop(ctx context.Context, interval time.Duration, cycle func(context.Context) error, report func(error)) {
+// overruns the interval delays the next one; cycles never overlap. It
+// returns an error, without running a cycle, if interval is not positive.
+func Loop(ctx context.Context, interval time.Duration, cycle func(context.Context) error, report func(error)) error {
+	if interval <= 0 {
+		return fmt.Errorf("pipeline: interval must be positive, got %v", interval)
+	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
@@ -112,7 +117,7 @@ func Loop(ctx context.Context, interval time.Duration, cycle func(context.Contex
 		}
 		select {
 		case <-ctx.Done():
-			return
+			return nil
 		case <-ticker.C:
 		}
 	}

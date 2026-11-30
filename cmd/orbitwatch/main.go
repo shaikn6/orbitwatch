@@ -147,6 +147,14 @@ type screenConfig struct {
 	csv      string
 }
 
+// validate rejects settings that would otherwise panic deep in the screening.
+func (c screenConfig) validate() error {
+	if c.top < 0 {
+		return fmt.Errorf("-top must not be negative, got %d", c.top)
+	}
+	return nil
+}
+
 func runScreen(args []string) {
 	fs := flag.NewFlagSet("screen", flag.ExitOnError)
 	cfg := screenConfig{}
@@ -180,6 +188,9 @@ func runScreen(args []string) {
 // screenOnce loads the cached element sets, screens them and writes the
 // viewer's data files. It returns the summary and the objects it used.
 func screenOnce(cfg screenConfig) (*summary, []sgp4.Elements, error) {
+	if err := cfg.validate(); err != nil {
+		return nil, nil, err
+	}
 	paths, _ := filepath.Glob(cfg.elements)
 	cat, err := catalog.Load(paths, cfg.start, cfg.maxAge)
 	if err != nil {
@@ -320,6 +331,11 @@ func runWatch(args []string) {
 	fs.StringVar(&cfg.out, "out", "web/data", "output directory")
 	fs.Parse(args)
 	cfg.elements = filepath.Join(*dir, "gp_*.json")
+	// Checked up front: inside the loop a bad setting would only be logged
+	// as a failed cycle and retried forever.
+	if err := cfg.validate(); err != nil {
+		log.Fatal(err)
+	}
 
 	// The message log is optional: without it, or if it cannot be set up,
 	// the pipeline still refreshes and screens.
@@ -378,7 +394,9 @@ func runWatch(args []string) {
 		}()
 		defer srv.Close()
 	}
-	pipeline.Loop(ctx, *every, cycle, func(err error) { log.Printf("cycle failed, will retry at the next tick: %v", err) })
+	if err := pipeline.Loop(ctx, *every, cycle, func(err error) { log.Printf("cycle failed, will retry at the next tick: %v", err) }); err != nil {
+		log.Fatal(err)
+	}
 	flush, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := publisher.Close(flush); err != nil {
