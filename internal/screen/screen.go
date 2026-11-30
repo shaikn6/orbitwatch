@@ -13,6 +13,7 @@
 package screen
 
 import (
+	"fmt"
 	"math"
 	"runtime"
 	"sort"
@@ -66,6 +67,9 @@ const (
 // Run screens objects against each other. The result is sorted by time and
 // does not depend on the number of workers or the chunk length.
 func Run(objects []sgp4.Elements, cfg Config) ([]Event, Stats, error) {
+	if cfg.Duration <= 0 {
+		return nil, Stats{}, fmt.Errorf("screen: duration must be positive, got %v", cfg.Duration)
+	}
 	began := time.Now()
 	if cfg.ThresholdKm <= 0 {
 		cfg.ThresholdKm = 5
